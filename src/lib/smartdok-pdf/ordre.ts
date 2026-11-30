@@ -65,7 +65,9 @@ export function tolkProdukter(json: unknown): { id: number; nummer: string; navn
       const pris = p.priceExcludingVatCurrency
       return {
         id: heltall(p.id, 'produkt-id'),
-        nummer: tekst(p.number, 'produktnummer'),
+        // Tripletex tillater produkter uten nummer. De vises med tomt nummer og
+        // kan kobles på navn, men treffer aldri faste numre som 602.
+        nummer: p.number === undefined || p.number === null || p.number === '' ? '' : tekst(p.number, 'produktnummer'),
         navn: tekst(p.name, 'produktnavn'),
         pris: typeof pris === 'number' && Number.isFinite(pris) ? pris : null,
       }

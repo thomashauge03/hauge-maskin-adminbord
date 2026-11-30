@@ -46,6 +46,23 @@ test('produkter: bare aktive, med pris eller null', () => {
   ])
 })
 
+test('produkter: Tripletex tillater produkt uten nummer, det gir tomt nummer og ikke feil', () => {
+  const json = {
+    values: [
+      { id: 4, number: '', name: 'Uten nummer', isInactive: false },
+      { id: 5, number: null, name: 'Nummer null', isInactive: false, priceExcludingVatCurrency: 100 },
+      { id: 6, name: 'Nummer borte', isInactive: false },
+    ],
+  }
+  assert.deepEqual(tolkProdukter(json), [
+    { id: 4, nummer: '', navn: 'Uten nummer', pris: null },
+    { id: 5, nummer: '', navn: 'Nummer null', pris: 100 },
+    { id: 6, nummer: '', navn: 'Nummer borte', pris: null },
+  ])
+  // Et nummer av feil type er fortsatt uventet form.
+  assert.throws(() => tolkProdukter({ values: [{ id: 7, number: { x: 1 }, name: 'x', isInactive: false }] }))
+})
+
 test('produkter: uventet form gir feil, ikke stille bortfall', () => {
   assert.throws(() => tolkProdukter(null))
   assert.throws(() => tolkProdukter({}))
