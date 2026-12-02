@@ -13,7 +13,12 @@ import {
 import { visSiden } from '@/lib/format'
 import { startrolle } from '@/lib/rollefunn'
 import { tilgangsmerke } from '@/lib/tilgangsmerke'
-import { settPassordISystem, settSperret, slettBrukerISystem } from './actions'
+import {
+  settFellesPassord,
+  settPassordISystem,
+  settSperret,
+  slettBrukerISystem,
+} from './actions'
 import { giTilgangTilSystem, taBortTilgangFraSystem, type CelleTilstand } from './tilgang-actions'
 import type { CelleVisning, PersonVisning, SystemVisning } from './visning'
 
@@ -84,6 +89,8 @@ export function PersonPanel({
         </button>
       </div>
 
+      {erEier && <FellesPassord person={person} systemer={systemer} />}
+
       <ul>
         {systemer.map((s) => (
           <SystemRad
@@ -97,6 +104,136 @@ export function PersonPanel({
         ))}
       </ul>
     </dialog>
+  )
+}
+
+/**
+ * Ett midlertidig passord i alle innloggingene personen har.
+ *
+ * Står øverst fordi det er det man gjør når noen er ny eller har glemt
+ * passordet: å gå gjennom ni systemer og sette det samme i hvert var nettopp
+ * det dette erstatter. Per-system-knappen «Nytt passord» lenger ned finnes
+ * fortsatt for det sjeldne tilfellet der bare én app skal røres.
+ */
+function FellesPassord({
+  person,
+  systemer,
+}: {
+  person: PersonVisning
+  systemer: SystemVisning[]
+}) {
+  const [tilstand, handling, setter] = useActionState(settFellesPassord, {})
+  const [bekrefter, settBekrefter] = useState(false)
+  const [passord, settPassord] = useState('')
+
+  const medKonto = systemer.filter((s) => {
+    const c = person.celler[s.id]
+    return c?.harKonto && c.authId && !c.annenKundesKonto
+  })
+  const innlogginger = new Map<string, string[]>()
+  for (const s of medKonto) {
+    innlogginger.set(s.innlogging, [...(innlogginger.get(s.innlogging) ?? []), s.navn])
+  }
+  const kontoer = medKonto.map((s) => ({ systemId: s.id, brukerId: person.celler[s.id].authId }))
+
+  if (medKonto.length === 0) return null
+
+  return (
+    <section
+      aria-labelledby="felles-passord-tittel"
+      aria-busy={setter}
+      className="space-y-2 border-b-2 border-[var(--kant)] px-4 py-3"
+    >
+      <h3 id="felles-passord-tittel" className="text-sm font-bold">
+        Midlertidig passord i alle systemene
+      </h3>
+      <p className="text-xs text-[var(--blekk-svak)]">
+        Setter samme passord i {innlogginger.size}{' '}
+        {innlogginger.size === 1 ? 'innlogging' : 'innlogginger'}:{' '}
+        {[...innlogginger.values()].map((n) => n.join(' + ')).join(' · ')}. Personen må lage
+        sitt eget passord første gang hen logger inn i hver app.
+      </p>
+
+      <form
+        action={(data) => {
+          settBekrefter(false)
+          handling(data)
+        }}
+        className="flex flex-wrap items-end gap-2"
+      >
+        <input type="hidden" name="epost" value={person.epost} />
+        <input type="hidden" name="kontoer" value={JSON.stringify(kontoer)} />
+        <label className="min-w-48 flex-1">
+          <span className="mb-1 block text-xs font-semibold">Passord (tomt = lag et for meg)</span>
+          <input
+            name="passord"
+            type="text"
+            value={passord}
+            onChange={(e) => settPassord(e.target.value)}
+            autoComplete="off"
+            minLength={8}
+            disabled={setter}
+            className={`${FELT_KODE} py-1.5`}
+          />
+        </label>
+        {bekrefter ? (
+          <>
+            <button type="submit" disabled={setter} className={KNAPP_FARLIG}>
+              Ja, sett i alle {innlogginger.size}
+            </button>
+            <button type="button" onClick={() => settBekrefter(false)} className={KNAPP_LITEN}>
+              Avbryt
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={() => settBekrefter(true)}
+            disabled={setter}
+            className={KNAPP_PRIMÆR}
+          >
+            {setter ? (
+              <>
+                <Snurr /> Setter …
+              </>
+            ) : (
+              'Sett i alle'
+            )}
+          </button>
+        )}
+      </form>
+      {bekrefter && (
+        <p className="text-xs">
+          Passordet personen bruker i dag slutter å virke i alle disse systemene.
+        </p>
+      )}
+
+      {tilstand.feil && (
+        <p role="alert" className="border-l-4 border-hm-red bg-hm-red/10 p-2 text-sm font-semibold text-hm-red-ink">
+          {tilstand.feil}
+        </p>
+      )}
+      {tilstand.ok && (
+        <div role="status" className="space-y-1 border-l-4 border-hm-green bg-hm-green/10 p-2 text-sm">
+          <p>{tilstand.ok}</p>
+          {tilstand.passord && (
+            <p>
+              Passord: <code className="select-all font-mono font-bold">{tilstand.passord}</code>
+            </p>
+          )}
+        </div>
+      )}
+      {tilstand.resultater?.some((r) => !r.ok) && (
+        <ul className="space-y-1 text-xs">
+          {tilstand.resultater.map((r) => (
+            <li key={r.systemer} className={r.ok ? '' : 'font-semibold text-hm-red-ink'}>
+              {r.ok ? '✓' : '✗'} {r.systemer}
+              {r.melding ? ` – ${r.melding}` : ''}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }
 

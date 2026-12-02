@@ -1,5 +1,5 @@
-import { randomBytes } from 'node:crypto'
 import { supabaseAdmin } from '@/lib/supabase/admin'
+import { lagPassord, MÅ_BYTTE_PASSORD } from '@/lib/passord'
 import { hentTokenKart, tokenFor } from '@/lib/kontoar'
 import { lesSpørring, skrivSpørring } from '@/lib/plattform/supabase-api'
 import { lagFremmedKlient } from '@/lib/supabase/fremmed'
@@ -350,6 +350,7 @@ async function sikreAuthBruker(
     email: epost,
     password: midlertidigPassord,
     email_confirm: true,
+    app_metadata: MÅ_BYTTE_PASSORD,
   })
 
   if (error || !data.user) {
@@ -610,7 +611,7 @@ export async function giTilgang({
   if (nyttPassord) {
     // Passordet vises ÉN gang. Adminbordet har ingen SMTP, så det finnes ingen
     // invitasjon å sende – den som gir tilgang må formidle det videre.
-    melding += ` Innlogging er opprettet med det midlertidige passordet ${nyttPassord} – formidle det videre, og be om at det byttes. Har du mistet det, sett et nytt fra brukerlisten nederst på siden.`
+    melding += ` Innlogging er opprettet med det midlertidige passordet ${nyttPassord} – formidle det videre. Personen må lage sitt eget passord første gang hen logger inn. Har du mistet det, sett et nytt øverst i personpanelet.`
   }
   if (innloggingsproblem) {
     melding += ` MEN innloggingen kunne ikke opprettes: ${innloggingsproblem} Tilgangen står klar og virker fra første innlogging – kontoen må lages i systemet selv.`
@@ -652,6 +653,7 @@ async function opprettInnlogging(
     email: epost.toLowerCase(),
     password: passord,
     email_confirm: true,
+    app_metadata: MÅ_BYTTE_PASSORD,
   })
 
   if (error) {
@@ -663,21 +665,6 @@ async function opprettInnlogging(
     }
   }
   return { ok: true, passord }
-}
-
-/**
- * Midlertidig passord som kan leses opp over telefon.
- *
- * Ingen 0/O eller 1/l/I: passordet blir nesten alltid formidlet muntlig eller
- * i en melding, og et tegn man tar feil av koster en runde til. Fire grupper på
- * fire tegn fra et alfabet på 30 gir rundt 78 bits – rikelig for noe som skal
- * byttes.
- */
-function lagPassord(): string {
-  const alfabet = 'abcdefghjkmnpqrstuvwxyz23456789'
-  const bytes = randomBytes(16)
-  const tegn = Array.from(bytes, (b) => alfabet[b % alfabet.length])
-  return [0, 4, 8, 12].map((i) => tegn.slice(i, i + 4).join('')).join('-')
 }
 
 /**

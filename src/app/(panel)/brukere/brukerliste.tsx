@@ -93,6 +93,7 @@ export async function Brukerliste({
             `Ingen av tilgangsveiene i ${l.system.navn} er merket som skrivbar.`),
       roller: l.roller,
       krevArPassord: skrivbar?.brukerNokkel === 'auth_id',
+      innlogging: l.system.supabaseProsjektRef ?? l.system.id,
     }
   })
 

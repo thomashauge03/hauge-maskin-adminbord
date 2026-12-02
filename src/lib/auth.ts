@@ -53,7 +53,12 @@ export const hentAdmin = cache(async (): Promise<AdminBruker | null> => {
     // Feilretningen skal aldri gi mer tilgang enn tilsiktet.
     rolle: (data.rolle as AdminRolle) ?? 'drift',
     aktiv: true,
-    maByttePassord: data.ma_bytte_passord ?? false,
+    /* Også det felles flagget fra docs/PASSORDBYTTE.md. Navet deler passordet
+       med brøytingen og kalenderen, og et passord satt fra en av dem skal ikke
+       gjelde her uten at det byttes. getUser() leser fra databasen, så verdien
+       er fersk selv om JWT-en er eldre enn flagget. */
+    maByttePassord:
+      (data.ma_bytte_passord ?? false) || user.app_metadata?.ma_bytte_passord === true,
   }
 })
 

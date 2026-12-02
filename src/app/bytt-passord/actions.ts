@@ -61,6 +61,15 @@ export async function byttPassord(
    * igjen … en evig løkke uten en eneste melding om hva som er galt. Resultatet
    * ble kastet her før.
    */
+  // Det felles flagget, i alle appene på navet. Passordet er nytt der også.
+  const { error: fellesFeil } = await supabase.rpc('hm_passord_byttet')
+
+  if (fellesFeil) {
+    return {
+      feil: `Passordet er endret, men flagget «må bytte passord» kunne ikke fjernes: ${fellesFeil.message}. Logg inn med det nye passordet; blir du sendt hit igjen, må flagget fjernes i databasen.`,
+    }
+  }
+
   if (flaggFeil || !nullstilt || nullstilt.length === 0) {
     return {
       feil: `Passordet er endret, men flagget «må bytte passord» kunne ikke fjernes${flaggFeil ? `: ${flaggFeil.message}` : ' – ingen rad ble oppdatert, så kontoen mangler kanskje en rad i admin_brukere'}. Logg inn med det nye passordet; blir du sendt hit igjen, må flagget fjernes i databasen.`,

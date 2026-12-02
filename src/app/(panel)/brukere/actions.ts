@@ -7,6 +7,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin'
 import { lagFremmedKlient } from '@/lib/supabase/fremmed'
 import { logg } from '@/lib/data'
 import { taBortTilgang } from '@/lib/tilgang'
+import { lagPassord, MÅ_BYTTE_PASSORD } from '@/lib/passord'
 
 export type BrukerTilstand = { feil?: string; ok?: string }
 
@@ -51,6 +52,7 @@ export async function opprettBrukerISystem(
     email: felter.data.epost,
     password: felter.data.passord,
     email_confirm: true,
+    app_metadata: MÅ_BYTTE_PASSORD,
   })
 
   if (error || !data.user) {
@@ -78,7 +80,7 @@ export async function opprettBrukerISystem(
 
   revalidatePath('/brukere')
   return {
-    ok: `${felter.data.epost} kan nå logge inn. Husk at appen kan kreve en rad i sin egen rolletabell i tillegg.`,
+    ok: `${felter.data.epost} kan nå logge inn, og må lage sitt eget passord første gang. Husk at appen kan kreve en rad i sin egen rolletabell i tillegg.`,
   }
 }
 
@@ -119,7 +121,7 @@ export async function settPassordISystem(
 
   const { error } = await fremmed.klient.auth.admin.updateUserById(
     felter.data.brukerId,
-    { password: felter.data.passord },
+    { password: felter.data.passord, app_metadata: MÅ_BYTTE_PASSORD },
   )
   if (error) return { feil: `Kunne ikke endre passord: ${error.message}` }
 
@@ -133,7 +135,135 @@ export async function settPassordISystem(
 
   // Ingen revalidatePath: et nytt passord endrer ingenting lista viser, og en
   // ny runde mot alle systemene ville bare holdt knappen på «Setter …».
-  return { ok: 'Passordet er endret. Formidle det til brukeren selv.' }
+  return {
+    ok: 'Passordet er satt. Formidle det til brukeren – hen må lage sitt eget ved neste innlogging.',
+  }
+}
+
+const fellesPassordSkjema = z.object({
+  epost: z.email('Ugyldig e-postadresse'),
+  passord: z.string().trim().min(8, 'Passordet må være minst 8 tegn').nullable(),
+  kontoer: z
+    .array(z.object({ systemId: z.uuid(), brukerId: z.uuid() }))
+    .min(1, 'Personen har ingen innlogging å sette passord på.'),
+})
+
+export type FellesPassordTilstand = BrukerTilstand & {
+  /** Hvert prosjekt for seg, så én feil ikke skjuler at resten gikk. */
+  resultater?: { systemer: string; ok: boolean; melding?: string }[]
+  /** Passordet som ble satt, så eieren kan formidle det. Vises én gang. */
+  passord?: string
+}
+
+/**
+ * Setter samme midlertidige passord i alle innloggingene en person har.
+ *
+ * Grupperer på Supabase-prosjekt: adminbordet, SmartDok, brøytingen og
+ * kalenderen deler én innlogging, og fire kall mot samme bruker ville bare
+ * satt det samme passordet fire ganger – og meldt fire resultater for én ting.
+ *
+ * E-posten sjekkes mot kontoen før noe settes. Bruker-id-ene kommer fra
+ * klienten, og en feil id ville ellers gitt en helt annen person et passord
+ * eieren tror hen har gitt til noen andre.
+ */
+export async function settFellesPassord(
+  _forrige: FellesPassordTilstand,
+  formData: FormData,
+): Promise<FellesPassordTilstand> {
+  const meg = await krevEier()
+
+  let kontoer: unknown
+  try {
+    kontoer = JSON.parse(String(formData.get('kontoer') ?? '[]'))
+  } catch {
+    return { feil: 'Ugyldig liste over innlogginger.' }
+  }
+  const felter = fellesPassordSkjema.safeParse({
+    epost: formData.get('epost'),
+    // Tomt felt betyr «lag et for meg», som ved ny tilgang.
+    passord: String(formData.get('passord') ?? '').trim() || null,
+    kontoer,
+  })
+  if (!felter.success) return { feil: felter.error.issues[0].message }
+  const epost = felter.data.epost
+  const passord = felter.data.passord ?? lagPassord()
+
+  const { data: systemer } = await supabaseAdmin
+    .from('systemer')
+    .select('id, navn, supabase_prosjekt_ref')
+    .in('id', felter.data.kontoer.map((k) => k.systemId))
+  const systemPåId = new Map((systemer ?? []).map((s) => [s.id as string, s]))
+
+  const grupper = new Map<string, { systemId: string; brukerId: string; navn: string[] }>()
+  for (const k of felter.data.kontoer) {
+    const s = systemPåId.get(k.systemId)
+    if (!s) continue
+    const nøkkel = (s.supabase_prosjekt_ref as string | null) ?? k.systemId
+    const gruppe = grupper.get(nøkkel)
+    if (gruppe) gruppe.navn.push(s.navn as string)
+    else grupper.set(nøkkel, { systemId: k.systemId, brukerId: k.brukerId, navn: [s.navn as string] })
+  }
+
+  const resultater = await Promise.all(
+    [...grupper.values()].map(async (g) => {
+      const systemerTekst = g.navn.join(', ')
+      try {
+        const fremmed = await lagFremmedKlient(g.systemId)
+        if (!fremmed.ok) return { systemer: systemerTekst, ok: false, melding: fremmed.grunn }
+
+        const { data: funnet, error: oppslagsfeil } =
+          await fremmed.klient.auth.admin.getUserById(g.brukerId)
+        if (oppslagsfeil || !funnet.user) {
+          return { systemer: systemerTekst, ok: false, melding: `Fant ikke kontoen: ${oppslagsfeil?.message ?? 'ukjent'}` }
+        }
+        if (funnet.user.email?.toLowerCase() !== epost.toLowerCase()) {
+          return { systemer: systemerTekst, ok: false, melding: 'Kontoen har en annen e-post enn personen. Ingenting er endret.' }
+        }
+
+        const { error } = await fremmed.klient.auth.admin.updateUserById(g.brukerId, {
+          password: passord,
+          app_metadata: MÅ_BYTTE_PASSORD,
+        })
+        if (error) return { systemer: systemerTekst, ok: false, melding: error.message }
+
+        /*
+         * Adminbordets eget flagg i tillegg. Navet deler passordet, men
+         * adminbordet krever 12 tegn mot appenes 8 og nullstiller derfor ikke
+         * på appenes signal – se 0032_felles_passordbytte.sql. Uten denne
+         * kunne et bytte i brøytingen latt et kort passord gjelde her.
+         * Treffer ingen rad når kontoen ikke er i navet; id-ene er unike.
+         */
+        await supabaseAdmin
+          .from('admin_brukere')
+          .update({ ma_bytte_passord: true })
+          .eq('id', g.brukerId)
+
+        return { systemer: systemerTekst, ok: true }
+      } catch (e) {
+        return { systemer: systemerTekst, ok: false, melding: e instanceof Error ? e.message : String(e) }
+      }
+    }),
+  )
+
+  const lyktes = resultater.filter((r) => r.ok).length
+  await logg(lyktes === resultater.length ? 'bruker.felles_passord_satt' : 'bruker.felles_passord_feilet', {
+    utfortAv: meg.id,
+    utfortAvEpost: meg.epost,
+    // Hvilke systemer og utfallet – aldri passordet.
+    detaljer: { epost, resultater },
+  })
+
+  if (lyktes === 0) {
+    return { feil: 'Passordet ble ikke satt noe sted.', resultater }
+  }
+  return {
+    passord,
+    ok:
+      lyktes === resultater.length
+        ? `Passordet er satt i alle ${lyktes} innloggingene. Personen må lage sitt eget første gang hen logger inn i hver app.`
+        : `Passordet er satt i ${lyktes} av ${resultater.length} innlogginger. Se hvilke som feilet under.`,
+    resultater,
+  }
 }
 
 /**

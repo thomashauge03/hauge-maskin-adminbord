@@ -15,6 +15,11 @@ export type SystemVisning = {
   roller: SystemRolle[]
   /** Auth-nøklede systemer må ha kontoen før raden, og da trengs et passord. */
   krevArPassord: boolean
+  /**
+   * Hvilken innlogging systemet bruker – Supabase-prosjektet. Systemer som deler
+   * prosjekt deler passord, og felles passord settes én gang per innlogging.
+   */
+  innlogging: string
 }
 
 export type CelleVisning = {
