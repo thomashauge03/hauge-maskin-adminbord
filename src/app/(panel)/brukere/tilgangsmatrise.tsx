@@ -1,7 +1,7 @@
 'use client'
 
-import { useState } from 'react'
-import { FELT, Kort, KortTittel, Merke } from '@/components/ui'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { FELT, KNAPP_LITEN, Kort, KortTittel, Merke } from '@/components/ui'
 import { visSiden } from '@/lib/format'
 import { passerSøk } from '@/lib/personsok'
 import { PersonPanel } from './person-panel'
@@ -57,6 +57,28 @@ export function Tilgangsmatrise({
 
   const handling = erEier ? 'Åpne for å endre' : 'Åpne for detaljer'
 
+  /* Systemkolonner som ligger utenfor det synlige. Navngis framfor et generelt
+     «rull sideveis»: det var nettopp et manglende system man lette etter. */
+  const rulle = useRef<HTMLDivElement>(null)
+  const [skjulte, settSkjulte] = useState<string[]>([])
+  const finnSkjulte = useCallback(() => {
+    const boks = rulle.current
+    if (!boks) return
+    const høyreKant = boks.scrollLeft + boks.clientWidth
+    const navn = [...boks.querySelectorAll<HTMLElement>('[data-system-kolonne]')]
+      .filter((th) => th.offsetLeft + th.offsetWidth / 2 > høyreKant)
+      .map((th) => th.dataset.systemKolonne ?? '')
+    settSkjulte((før) => (før.join('|') === navn.join('|') ? før : navn))
+  }, [])
+  useEffect(() => {
+    const boks = rulle.current
+    if (!boks) return
+    finnSkjulte()
+    const vakt = new ResizeObserver(finnSkjulte)
+    vakt.observe(boks)
+    return () => vakt.disconnect()
+  }, [finnSkjulte, treff.length])
+
   return (
     <Kort>
       <KortTittel handling={<span className="text-xs text-[var(--blekk-svak)]">{lest}</span>}>
@@ -84,19 +106,37 @@ export function Tilgangsmatrise({
 
       {/* ── PC: matrisen ── Den trenger rundt 150 px per system; under lg er
           lista per person svaret. */}
+      {treff.length > 0 && skjulte.length > 0 && (
+        <div className="hidden items-center justify-end gap-2 border-b border-[var(--kant)] px-4 py-2 text-xs lg:flex">
+          <span className="text-[var(--blekk-svak)]">
+            Flere systemer til høyre: <strong className="text-[var(--blekk)]">{skjulte.join(', ')}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => rulle.current?.scrollBy({ left: rulle.current.clientWidth * 0.8, behavior: 'smooth' })}
+            className={KNAPP_LITEN}
+          >
+            Vis →
+          </button>
+        </div>
+      )}
       {treff.length > 0 && (
-        <div className="hidden overflow-x-auto lg:block">
+        <div ref={rulle} onScroll={finnSkjulte} className="hidden overflow-x-auto lg:block">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b-2 border-[var(--kant)]">
                 <th className="sticky left-0 z-10 bg-[var(--flate-opp)] px-4 py-2 text-left text-xs font-bold tracking-widest uppercase">
                   E-post
                 </th>
+                {/* Smalere enn før: med tolv systemer og bred sperring havnet
+                    Kalender og HM Grunnlag utenfor skjermen, uten noe som
+                    viste at tabellen kunne rulles. */}
                 {systemer.map((s) => (
                   <th
                     key={s.id}
                     scope="col"
-                    className="px-2 py-2 text-center text-xs font-bold tracking-widest uppercase"
+                    data-system-kolonne={s.navn}
+                    className="px-1 py-2 text-center text-[11px] leading-tight font-bold tracking-wide uppercase"
                   >
                     {s.navn}
                   </th>
@@ -131,7 +171,7 @@ export function Tilgangsmatrise({
                         type="button"
                         onClick={() => settÅpen({ epost: p.epost, system: s.id })}
                         title={`${p.celler[s.id]?.merke.forklaring ?? `Ingen konto og ingen tilgang i ${s.navn}.`} ${handling}.`}
-                        className="w-full cursor-pointer px-2 py-2"
+                        className="w-full cursor-pointer px-1 py-2"
                       >
                         <Cellemerke celle={p.celler[s.id]} />
                       </button>
