@@ -44,7 +44,7 @@ const JS = String.raw`
 (function () {
   try {
     var TEKST = '🔑 Fyll inn';
-    var APPEN = /^android-app:\/\/([^\/]+\/)?no\.haugemaskin\.mobil(\/|$)/;
+    var APPEN = /^android-app:\/\/([^\/]+\/)?no\.haugemaskin\.(mobil|nettbrett)(\/|$)/;
     var STIL =
       '#hm-nokkel{position:fixed;z-index:2147483646;top:0;left:0;display:none;' +
       'align-items:center;padding:8px 14px;border:0;border-radius:999px;' +
