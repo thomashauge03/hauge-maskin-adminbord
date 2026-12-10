@@ -1,7 +1,7 @@
 import type { SystemRolle } from '@/lib/rollefunn'
 import type { Tilgangsmerke } from '@/lib/tilgangsmerke'
 
-/* Det matrisen og personpanelet får fra serveren. Bare rene data: panelet er
+/* Det personlista og personpanelet får fra serveren. Bare rene data: panelet er
    én klientkomponent for alle systemene, så handlingene kan ikke bindes per
    celle slik de ble før. */
 
@@ -45,6 +45,9 @@ export type CelleVisning = {
 
 export type PersonVisning = {
   epost: string
+  /** Fra navets registre, ikke fra systemene. Se src/lib/kontaktinfo.ts. */
+  navn: string | null
+  telefon: string | null
   antallMedTilgang: number
   sistInnlogget: string | null
   /** System-id → cellen. Mangler når personen ikke finnes i systemet. */

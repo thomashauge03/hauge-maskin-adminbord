@@ -150,3 +150,28 @@ export function førsteLinje(tekst: string | null, maksTegn = 60): string {
   const linje = tekst.split('\n')[0].trim()
   return linje.length > maksTegn ? `${linje.slice(0, maksTegn - 1)}…` : linje
 }
+
+/**
+ * Norsk mobilnummer slik det leses opp: «912 34 567», med «+47» foran bare
+ * når det sto i det lagrede. Nummeret ligger i flere apper med hver sin
+ * skrivemåte; uten dette sto de som «91234567», «+4791234567» og «912 34 567»
+ * under hverandre.
+ *
+ * Det som ikke er åtte norske sifre, vises som det ble lagret.
+ */
+export function visTelefon(telefon: string): string {
+  const sifre = telefon.replace(/\D/g, '')
+  const medLand = /^(\+47|0047)/.test(telefon.trim()) || (sifre.length === 10 && sifre.startsWith('47'))
+  const lokal = medLand ? sifre.slice(sifre.startsWith('0047') ? 4 : 2) : sifre
+  if (lokal.length !== 8) return telefon.trim()
+  const pent = `${lokal.slice(0, 3)} ${lokal.slice(3, 5)} ${lokal.slice(5)}`
+  return medLand ? `+47 ${pent}` : pent
+}
+
+/** `tel:`-lenken til et nummer. Åtte sifre uten landkode får +47, ellers
+    ringer en mobil i utlandet et annet land. */
+export function telefonLenke(telefon: string): string {
+  const sifre = telefon.replace(/\D/g, '')
+  if (telefon.trim().startsWith('+')) return `tel:+${sifre}`
+  return sifre.length === 8 ? `tel:+47${sifre}` : `tel:${sifre}`
+}

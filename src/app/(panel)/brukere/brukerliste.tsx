@@ -1,9 +1,11 @@
 import { hentAlleBrukere, samlePåEpost } from '@/lib/brukere'
 import type { System } from '@/lib/typer'
-import { Feilstripe, Kort, KortTittel, Merke, Snurr, Tallkort } from '@/components/ui'
+import { Feilstripe, Kort, KortTittel, Merke, Snurr } from '@/components/ui'
+import { hentKontaktinfo } from '@/lib/kontaktinfo'
+import type { Kontaktinfo } from '@/lib/kontaktvalg'
 import { hentAlleRoller, hentAlleTilgangsoppsett } from '@/lib/tilgang'
 import { tilgangsmerke } from '@/lib/tilgangsmerke'
-import { Tilgangsmatrise } from './tilgangsmatrise'
+import { Personliste } from './personliste'
 import type { CelleVisning, PersonVisning, SystemVisning } from './visning'
 
 /**
@@ -24,7 +26,11 @@ export async function Brukerliste({
    * bestemmer spørringen – men det er ett kall for alle systemene, ikke ett
    * per system slik det var før. Rollene i hvert system hentes i den samme
    * runden mot prosjektene, ikke i en egen etterpå.
+   *
+   * Navn og nummer trengs ikke før til slutt, så de hentes mens systemene
+   * spørres i stedet for å legge en runde til foran eller bak.
    */
+  const kontaktLøfte = hentKontaktinfo().catch(() => new Map<string, Kontaktinfo>())
   const [oppsett, registrerteRoller] = await Promise.all([
     hentAlleTilgangsoppsett(),
     hentAlleRoller(),
@@ -39,6 +45,7 @@ export async function Brukerliste({
   })
 
   const personer = samlePåEpost(lister)
+  const kontakt = await kontaktLøfte
 
   const feilende = lister.filter((l) => l.feil)
   const lest = lister.filter((l) => l.rader)
@@ -56,25 +63,6 @@ export async function Brukerliste({
     l.roller.filter((r) => r.ny).map((r) => `${r.verdi} i ${l.system.navn}`),
   )
 
-  const antallKontoer = lest.reduce(
-    (s, l) => s + (l.rader?.filter((r) => r.harKonto).length ?? 0),
-    0,
-  )
-  /*
-   * Kontoer som kan logge inn uten å se noe.
-   *
-   * Andre kunders brukere holdes UTENFOR. Uten det ville kortet vært
-   * markedsført som ryddearbeid mens det talte Techauge- og TT
-   * Anlegg-ansatte, som ikke er våre å rydde i.
-   */
-  const kunKonto = lest.reduce(
-    (s, l) =>
-      s +
-      (l.rader?.filter(
-        (r) => r.harKonto && r.harTilgang === false && r.annenKunde === 0,
-      ).length ?? 0),
-    0,
-  )
   const annenKunde = lest.reduce(
     (s, l) => s + (l.rader?.filter((r) => r.annenKunde > 0).length ?? 0),
     0,
@@ -97,7 +85,7 @@ export async function Brukerliste({
     }
   })
 
-  // Ett sted bygger cellen, så matrisen og panelet viser det samme.
+  // Ett sted bygger cellen, så lista og panelet viser det samme.
   const personvisning: PersonVisning[] = personer.map((p) => {
     const celler: Record<string, CelleVisning> = {}
     for (const l of lest) {
@@ -128,6 +116,8 @@ export async function Brukerliste({
     }
     return {
       epost: p.epost,
+      navn: kontakt.get(p.epost)?.navn ?? null,
+      telefon: kontakt.get(p.epost)?.telefon ?? null,
       antallMedTilgang: p.antallMedTilgang,
       sistInnlogget: p.sistInnlogget,
       celler,
@@ -169,21 +159,6 @@ export async function Brukerliste({
         </Feilstripe>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Tallkort merkelapp="Personer" verdi={personer.length} under="unike e-poster" />
-        <Tallkort
-          merkelapp="Med tilgang"
-          verdi={personer.filter((p) => p.antallMedTilgang > 0).length}
-          under={`av ${antallKontoer} kontoer`}
-        />
-        <Tallkort merkelapp="Kun konto" verdi={kunKonto} under="kan logge inn, ser ingenting" />
-        <Tallkort
-          merkelapp="I flere systemer"
-          verdi={personer.filter((p) => p.antallMedTilgang > 1).length}
-          under="har flere passord i dag"
-        />
-      </div>
-
       {nyeRoller.length > 0 && (
         <p className="border-l-4 border-hm-amber bg-hm-amber/10 px-3 py-2 text-sm">
           <strong>Nye roller funnet:</strong> {nyeRoller.join(', ')}. De kan velges
@@ -191,7 +166,7 @@ export async function Brukerliste({
         </p>
       )}
 
-      <Tilgangsmatrise
+      <Personliste
         personer={personvisning}
         systemer={systemvisning}
         erEier={erEier}
@@ -228,7 +203,7 @@ export async function Brukerliste({
         </Kort>
       )}
 
-      {/* Bakgrunn, ikke beskjeder. Lå før som tre åpne kort over matrisen og
+      {/* Bakgrunn, ikke beskjeder. Lå før som tre åpne kort over lista og
           dyttet det man kom for under skjermkanten. */}
       {merknader > 0 && (
         <details className="border-2 border-[var(--kant)] bg-[var(--flate-opp)]">
@@ -279,26 +254,21 @@ export function BrukerlisteSkjelett() {
         <Snurr />
         Henter brukere fra alle systemene …
       </p>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {Array.from({ length: 4 }, (_, i) => (
-          <div
-            key={i}
-            className="border-2 border-[var(--kant)] bg-[var(--flate-opp)] px-4 py-3"
-          >
-            <div className="hm-skjelett h-3 w-20" />
-            <div className="hm-skjelett mt-2 h-8 w-12" />
+      <div className="border-2 border-[var(--kant)] bg-[var(--flate-opp)]">
+        <div className="space-y-3 border-b-2 border-[var(--kant)] px-4 py-3">
+          <div className="hm-skjelett h-4 w-24" />
+          <div className="hm-skjelett h-10 w-full" />
+        </div>
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="flex gap-3 border-b border-[var(--kant)] px-4 py-3 last:border-b-0">
+            <div className="hm-skjelett size-10 shrink-0" />
+            <div className="flex-1 space-y-2">
+              <div className="hm-skjelett h-3.5 w-48" />
+              <div className="hm-skjelett h-3 w-64" />
+              <div className="hm-skjelett h-4 w-80 max-w-full" />
+            </div>
           </div>
         ))}
-      </div>
-      <div className="border-2 border-[var(--kant)] bg-[var(--flate-opp)]">
-        <div className="border-b-2 border-[var(--kant)] px-4 py-3">
-          <div className="hm-skjelett h-4 w-44" />
-        </div>
-        <div className="space-y-2 px-4 py-3">
-          {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="hm-skjelett h-3.5 w-full" />
-          ))}
-        </div>
       </div>
     </div>
   )

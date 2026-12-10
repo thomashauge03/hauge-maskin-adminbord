@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { lesSpørring } from '@/lib/plattform/supabase-api'
+import type { HentResultat } from '@/lib/plattform/hent'
 import { lagFremmedKlient } from '@/lib/supabase/fremmed'
 import { hentTokenKart, tokenFor } from '@/lib/kontoar'
 import {
@@ -84,7 +85,15 @@ export type Brukerliste = {
  */
 export async function hentBrukereISystem(
   system: System,
-  { brukReserve, veier }: { brukReserve: boolean; veier: Tilgangsoppsett[] },
+  {
+    brukReserve,
+    veier,
+    lesKontoer = (token, ref) => lesSpørring<RåKonto>(token, ref, SPØRRING_KONTOER),
+  }: {
+    brukReserve: boolean
+    veier: Tilgangsoppsett[]
+    lesKontoer?: (token: string | null, ref: string) => Promise<HentResultat<RåKonto[]>>
+  },
 ): Promise<Brukerliste> {
   const tomt = {
     system,
@@ -114,7 +123,7 @@ export async function hentBrukereISystem(
    * samme som med ett kall – det er antallet som dobles, ikke tiden.
    */
   const [kontoSvar, tilgangSvar, rolleSvar] = await Promise.all([
-    lesSpørring<RåKonto>(token, ref, SPØRRING_KONTOER),
+    lesKontoer(token, ref),
     tilgangsspørring
       ? lesSpørring<RåTilgang>(
           token,
@@ -353,11 +362,32 @@ export async function hentAlleBrukere(
   hentetMs: number
 }> {
   const medDatabase = systemer.filter((s) => s.supabaseProsjektRef)
+
+  /*
+   * Kontolista hentes én gang per database, ikke én gang per system.
+   *
+   * Fem av systemene bor i navets database og to i lagerets. Uten dette gikk
+   * den samme spørringen mot auth.users fem ganger samtidig mot ett prosjekt
+   * – og Management-API-et teller hver av dem mot den samme kvoten.
+   * Tilgangsspørringene er ulike per system og deles ikke.
+   */
+  const kontoKall = new Map<string, Promise<HentResultat<RåKonto[]>>>()
+  const lesKontoer = (token: string | null, ref: string) => {
+    const nøkkel = `${ref}|${token ?? ''}`
+    let kall = kontoKall.get(nøkkel)
+    if (!kall) {
+      kall = lesSpørring<RåKonto>(token, ref, SPØRRING_KONTOER)
+      kontoKall.set(nøkkel, kall)
+    }
+    return kall
+  }
+
   const lister = await Promise.all(
     medDatabase.map(async (s) => {
       const liste = await hentBrukereISystem(s, {
         brukReserve,
         veier: oppsett.get(s.id) ?? [],
+        lesKontoer,
       })
       return {
         ...liste,

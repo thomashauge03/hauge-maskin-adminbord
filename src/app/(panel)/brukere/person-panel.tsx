@@ -10,7 +10,7 @@ import {
   Merke,
   Snurr,
 } from '@/components/ui'
-import { visSiden } from '@/lib/format'
+import { telefonLenke, visSiden, visTelefon } from '@/lib/format'
 import { startrolle } from '@/lib/rollefunn'
 import { tilgangsmerke } from '@/lib/tilgangsmerke'
 import {
@@ -19,6 +19,7 @@ import {
   settSperret,
   slettBrukerISystem,
 } from './actions'
+import { Initialer, harTilgangI } from './personbiter'
 import { giTilgangTilSystem, taBortTilgangFraSystem, type CelleTilstand } from './tilgang-actions'
 import type { CelleVisning, PersonVisning, SystemVisning } from './visning'
 
@@ -53,14 +54,30 @@ export function PersonPanel({
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
 
+  /* Åpner systemets felt og ruller dit. Brukes både når panelet åpnes fra et
+     bestemt system og når man trykker på en flis i oversikten. */
+  const visSystem = (id: string) => {
+    const felt = dialog.current?.querySelector<HTMLDetailsElement>(`[data-system="${id}"]`)
+    if (!felt) return
+    felt.open = true
+    felt.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }
+
   useEffect(() => {
     const d = dialog.current
     if (!d) return
     if (!d.open) d.showModal()
     if (fokusSystem) {
-      d.querySelector(`[data-system="${fokusSystem}"]`)?.scrollIntoView({ block: 'center' })
+      const felt = d.querySelector<HTMLDetailsElement>(`[data-system="${fokusSystem}"]`)
+      if (felt) {
+        felt.open = true
+        felt.scrollIntoView({ block: 'start' })
+      }
     }
   }, [fokusSystem])
+
+  const medTilgang = systemer.filter((s) => harTilgangI(person.celler[s.id]))
+  const utenTilgang = systemer.filter((s) => !harTilgangI(person.celler[s.id]))
 
   return (
     <dialog
@@ -72,30 +89,104 @@ export function PersonPanel({
         if (e.target === e.currentTarget) e.currentTarget.close()
       }}
       aria-labelledby="personpanel-tittel"
-      className="hm-panel m-0 h-dvh max-h-none w-full max-w-none bg-[var(--flate-opp)] p-0 text-[var(--blekk)] md:m-auto md:h-auto md:max-h-[90vh] md:w-[44rem] md:border-2 md:border-[var(--kant-sterk)]"
+      // Skuff fra høyre på PC, så lista står synlig bak og neste person er ett
+      // trykk unna. Midt på skjermen dekket panelet nettopp den.
+      className="hm-panel m-0 h-dvh max-h-none w-full max-w-none bg-[var(--flate-opp)] p-0 text-[var(--blekk)] md:ml-auto md:w-[40rem] md:border-l-2 md:border-[var(--kant-sterk)]"
     >
-      <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b-2 border-[var(--kant)] bg-[var(--flate-opp)] px-4 py-3">
-        <div className="min-w-0">
-          <h2 id="personpanel-tittel" className="hm-display text-lg break-all">
-            {person.epost}
-          </h2>
-          <p className="text-xs text-[var(--blekk-svak)]">
-            Tilgang i {person.antallMedTilgang} av {systemer.length} systemer
-            {person.sistInnlogget ? ` · sist inne ${visSiden(person.sistInnlogget, naa)}` : ''}
-          </p>
+      <div className="sticky top-0 z-10 border-b-2 border-[var(--kant)] bg-[var(--flate-opp)] px-4 py-3">
+        <div className="flex items-start gap-3">
+          <Initialer person={person} stor />
+          <div className="min-w-0 flex-1">
+            <h2 id="personpanel-tittel" className="hm-display text-xl break-words">
+              {person.navn ?? person.epost}
+            </h2>
+            <p className="text-xs text-[var(--blekk-svak)]">
+              Tilgang i {person.antallMedTilgang} av {systemer.length} systemer ·{' '}
+              {person.sistInnlogget
+                ? `sist inne ${visSiden(person.sistInnlogget, naa)}`
+                : 'aldri logget inn'}
+            </p>
+          </div>
+          <button type="button" onClick={() => dialog.current?.close()} className={KNAPP_LITEN}>
+            Lukk
+          </button>
         </div>
-        <button type="button" onClick={() => dialog.current?.close()} className={KNAPP_LITEN}>
-          Lukk
-        </button>
       </div>
+
+      <dl className="grid gap-x-4 gap-y-2 border-b-2 border-[var(--kant)] px-4 py-3 text-sm sm:grid-cols-2">
+        <div className="min-w-0">
+          <dt className="text-xs font-bold tracking-widest text-[var(--blekk-svak)] uppercase">E-post</dt>
+          <dd className="truncate">
+            <a href={`mailto:${person.epost}`} className="underline underline-offset-2">
+              {person.epost}
+            </a>
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs font-bold tracking-widest text-[var(--blekk-svak)] uppercase">Mobil</dt>
+          <dd>
+            {person.telefon ? (
+              <a href={telefonLenke(person.telefon)} className="hm-tall underline underline-offset-2">
+                {visTelefon(person.telefon)}
+              </a>
+            ) : (
+              <span
+                className="text-[var(--blekk-svak)]"
+                title="Hentes fra adminbordets personer, Kalender og Brøytesystemet."
+              >
+                Ikke registrert
+              </span>
+            )}
+          </dd>
+        </div>
+      </dl>
+
+      <section aria-labelledby="tilgang-tittel" className="border-b-2 border-[var(--kant)] px-4 py-3">
+        <h3 id="tilgang-tittel" className="mb-2 text-sm font-bold">
+          Har tilgang til
+        </h3>
+        {medTilgang.length === 0 ? (
+          <p className="text-sm text-[var(--blekk-svak)]">Ingen systemer.</p>
+        ) : (
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {medTilgang.map((s) => {
+              const celle = person.celler[s.id]
+              return (
+                <li key={s.id}>
+                  <button
+                    type="button"
+                    onClick={() => visSystem(s.id)}
+                    title={celle.merke.forklaring}
+                    className="flex w-full cursor-pointer items-center justify-between gap-2 border-2 border-[var(--kant)] px-3 py-2 text-left hover:border-[var(--kant-sterk)]"
+                  >
+                    <span className="min-w-0 truncate text-sm font-semibold">{s.navn}</span>
+                    <Merke type={celle.merke.merke}>{celle.merke.tekst}</Merke>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        {utenTilgang.length > 0 && (
+          <p className="mt-2 text-xs text-[var(--blekk-svak)]">
+            Ikke i: {utenTilgang.map((s) => s.navn).join(', ')}
+          </p>
+        )}
+      </section>
 
       {erEier && <FellesPassord person={person} systemer={systemer} />}
 
+      <div className="px-4 pt-3 pb-1">
+        <h3 className="text-sm font-bold">
+          {erEier ? 'Endre per system' : 'Detaljer per system'}
+        </h3>
+      </div>
       <ul>
-        {systemer.map((s) => (
+        {[...medTilgang, ...utenTilgang].map((s) => (
           <SystemRad
             key={s.id}
             epost={person.epost}
+            navn={person.navn}
             system={s}
             celle={person.celler[s.id]}
             erEier={erEier}
@@ -239,12 +330,14 @@ function FellesPassord({
 
 function SystemRad({
   epost,
+  navn,
   system,
   celle,
   erEier,
   naa,
 }: {
   epost: string
+  navn: string | null
   system: SystemVisning
   celle: CelleVisning | undefined
   erEier: boolean
@@ -303,23 +396,27 @@ function SystemRad({
   )
 
   return (
-    <li
-      data-system={system.id}
-      aria-busy={opptatt}
-      className="border-b border-[var(--kant)] last:border-b-0"
-    >
-      {/* Fast høyde, så raden ikke hopper når den begynner å jobbe. */}
-      <div className={opptatt ? 'hm-fremdrift' : 'h-[3px]'} aria-hidden="true" />
-
-      <div className="space-y-3 px-4 pt-2 pb-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold">{system.navn}</h3>
+    <li className="border-t border-[var(--kant)]">
+      {/* Lukket som standard. Tolv åpne skjemaer under hverandre var en vegg å
+          rulle gjennom for å finne det ene systemet man kom for. */}
+      <details data-system={system.id} aria-busy={opptatt} className="group scroll-mt-28">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-2 hover:bg-[var(--flate-2)] [&::-webkit-details-marker]:hidden">
+          <span className="flex min-w-0 items-center gap-2">
+            <span aria-hidden="true" className="text-[var(--blekk-svak)] transition-transform group-open:rotate-90">
+              ›
+            </span>
+            <span className="truncate text-sm font-bold">{system.navn}</span>
+          </span>
           {merke.tekst === '–' ? (
             <span className="text-xs text-[var(--blekk-svak)]">ingen tilgang</span>
           ) : (
             <Merke type={merke.merke}>{merke.tekst}</Merke>
           )}
-        </div>
+        </summary>
+        {/* Fast høyde, så raden ikke hopper når den begynner å jobbe. */}
+        <div className={opptatt ? 'hm-fremdrift' : 'h-[3px]'} aria-hidden="true" />
+
+      <div className="space-y-3 px-4 pt-1 pb-4">
         <p className="text-xs text-[var(--blekk-svak)]">
           {merke.forklaring}
           {celle?.harKonto && celle.sistInnlogget
@@ -371,7 +468,7 @@ function SystemRad({
             ) : (
               <form action={gi} className="space-y-2">
                 {felles}
-                <input type="hidden" name="navn" value={epost.split('@')[0]} />
+                <input type="hidden" name="navn" value={navn ?? epost.split('@')[0]} />
                 <div className="flex flex-wrap items-end gap-2">
                   {valg.length > 0 && (
                     <label className="min-w-40 flex-1">
@@ -554,6 +651,7 @@ function SystemRad({
           </>
         )}
       </div>
+      </details>
     </li>
   )
 }
