@@ -12,7 +12,7 @@ export default async function GjøremålSide() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-8">
-      <Seksjonstittel under="Din egen huskeliste. Bare du ser den.">Gjøremål</Seksjonstittel>
+      <Seksjonstittel under="Din egen huskeliste. Bare du ser den. De svarte Techauge-merkene er lagt inn fra Techauge-adminsiden, og står der også.">Gjøremål</Seksjonstittel>
       <Gjøremålsliste start={liste} systemer={systemer} idag={idag} mandag={mandag} />
     </div>
   )

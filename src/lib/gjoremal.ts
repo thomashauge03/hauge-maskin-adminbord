@@ -19,7 +19,15 @@ export type Gjøremål = Gjøremålsfelter & {
   /** Når oppfølgingen startet, eller null. Slås av og på for seg, som `gjort`. */
   oppfølgingSiden: string | null
   opprettet: string
+  /**
+   * Satt når gjøremålet hører til Techauge, lagt inn fra Techauge-adminsiden
+   * (techauge-admin, samme tabell). Valgfri fordi gjøremål laget her aldri har
+   * den, og fordi den mangler helt før 0034 er kjørt.
+   */
+  techauge?: Techaugemerke | null
 }
+
+export type Techaugemerke = { kundeId: string | null; etikett: string }
 
 /** Et system man kan knytte et gjøremål til. Bare det lista trenger. */
 export type Systemvalg = { id: string; navn: string }
@@ -90,13 +98,51 @@ export async function hentGjøremål(): Promise<{
 
   if (systemer.error) throw new Error(`Kunne ikke hente systemene: ${systemer.error.message}`)
 
+  const merker = await hentTechaugemerker(supabase)
   const naa = Date.now()
   return {
-    liste: (rader as GjøremålRad[]).map(fraRad),
+    liste: (rader as GjøremålRad[]).map((r) => ({ ...fraRad(r), techauge: merker.get(r.id) ?? null })),
     systemer: (systemer.data ?? []).map((s) => ({ id: s.id as string, navn: s.navn as string })),
     // Her og ikke i lista: klokka leses én gang, på serveren, så server og
     // nettleser er enige om hvilken dag og uke det er når siden hydreres.
     idag: isoDato(naa),
     mandag: ukestart(naa),
   }
+}
+
+/**
+ * Hvilke gjøremål som er Techauge sine, og for hvilken kunde.
+ *
+ * Eget oppslag og ikke med i KOLONNER: står ikke 0034 i databasen ennå,
+ * finnes ikke `firma`, og da ville hele lista feilet. Her blir det bare
+ * ingen merker. Kundenavnene ser bare admins med Techauge-tilgang; andre
+ * får «Techauge» uten navn, fordi radsikkerheten gir dem tom kundeliste.
+ */
+async function hentTechaugemerker(
+  supabase: Awaited<ReturnType<typeof lagServerKlient>>,
+): Promise<Map<string, Techaugemerke>> {
+  const ut = new Map<string, Techaugemerke>()
+  const { data, error } = await supabase
+    .from('gjoremal')
+    .select('id, kunde_id')
+    .eq('firma', 'techauge')
+    .order('id')
+    .limit(1000)
+  if (error || !data?.length) return ut
+
+  const kunder = new Map<string, string>()
+  const kundeIder = [...new Set(data.map((r) => r.kunde_id).filter((k): k is string => !!k))]
+  if (kundeIder.length) {
+    const svar = await supabase.from('techauge_kunder').select('id, navn').in('id', kundeIder)
+    for (const k of svar.data ?? []) kunder.set(k.id as string, k.navn as string)
+  }
+
+  for (const r of data) {
+    const navn = r.kunde_id ? kunder.get(r.kunde_id as string) : undefined
+    ut.set(r.id as string, {
+      kundeId: (r.kunde_id as string | null) ?? null,
+      etikett: navn ? `Techauge · ${navn}` : 'Techauge',
+    })
+  }
+  return ut
 }

@@ -38,7 +38,13 @@ const felter = z.object({
 })
 
 const nytt = felter.extend({ id })
-const helt = felter.extend({ id, gjort: tid.nullable(), oppfølgingSiden: tid.nullable(), opprettet: tid })
+const helt = felter.extend({
+  id,
+  gjort: tid.nullable(),
+  oppfølgingSiden: tid.nullable(),
+  opprettet: tid,
+  techauge: z.object({ kundeId: id.nullable() }).nullable().optional(),
+})
 
 function tilRad(f: z.infer<typeof felter>) {
   return { tittel: f.tittel, notat: f.notat, frist: f.frist, viktig: f.viktig, system_id: f.systemId }
@@ -126,6 +132,9 @@ export async function gjenopprettGjøremål(inn: Gjøremål): Promise<Svar> {
       under_oppfolging_siden: f.data.oppfølgingSiden,
       opprettet: f.data.opprettet,
       ...tilRad(f.data),
+      // Et Techauge-gjøremål skal komme tilbake som Techauge-gjøremål.
+      // Bare da sendes kolonnene med, så angring virker også før 0034.
+      ...(f.data.techauge ? { firma: 'techauge', kunde_id: f.data.techauge.kundeId } : {}),
     })
   return error ? { feil: `Kunne ikke angre slettingen: ${error.message}` } : {}
 }

@@ -306,6 +306,15 @@ export function Rad({
                 </span>
               </p>
             )}
+            {g.techauge && (
+              // Lagt inn fra Techauge-adminsiden. Svart som Techauge-logoen, så
+              // det skiller seg fra systemmerkene uten å låne rødt.
+              <p className="mt-2">
+                <span className="inline-flex border-2 border-hm-black bg-hm-black px-1.5 py-px text-[11px] leading-4 font-bold tracking-wider text-white uppercase">
+                  {g.techauge.etikett}
+                </span>
+              </p>
+            )}
             {flis && (frist || systemNavn || !g.systemId) && (
               // Bryter heller enn å kutte: «HAUGE MASKIN – HEIMESIDE» ble
               // «HA…» på telefon, og et kuttet navn er verre enn en linje til.
