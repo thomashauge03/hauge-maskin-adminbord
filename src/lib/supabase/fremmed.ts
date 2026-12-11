@@ -57,7 +57,17 @@ export async function lagFremmedKlient(
     return { ok: false, grunn: 'Systemet har ingen Supabase-database registrert.' }
   }
 
-  const url = system.supabase_url as string
+  /*
+   * URL-en bygges av prosjektreferansen, ikke leses fra raden. En eier kan
+   * endre raden, og en URL som peker til en annen server ville fått
+   * service role-nøkkelen i Authorization-hodet. 0039 sjekker det samme i
+   * databasen; dette er for rader som skulle slippe forbi.
+   */
+  const prosjekt = system.supabase_prosjekt_ref as string | null
+  if (!prosjekt || !/^[a-z0-9]{20}$/.test(prosjekt)) {
+    return { ok: false, grunn: 'Systemet har ingen gyldig prosjektreferanse.' }
+  }
+  const url = `https://${prosjekt}.supabase.co`
   const lag = (nøkkel: string): FremmedKlient => ({
     ok: true,
     url,
