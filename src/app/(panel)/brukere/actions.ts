@@ -6,6 +6,7 @@ import { krevEier } from '@/lib/auth'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { lagFremmedKlient } from '@/lib/supabase/fremmed'
 import { logg } from '@/lib/data'
+import { vernTechaugekonto } from '@/lib/techauge-vern'
 import { taBortTilgang } from '@/lib/tilgang'
 import { lagPassord, MÅ_BYTTE_PASSORD } from '@/lib/passord'
 
@@ -116,6 +117,9 @@ export async function settPassordISystem(
   })
   if (!felter.success) return { feil: felter.error.issues[0].message }
 
+  const vernet = await vernTechaugekonto(felter.data.brukerId, meg)
+  if (vernet) return { feil: vernet }
+
   const fremmed = await lagFremmedKlient(felter.data.systemId)
   if (!fremmed.ok) return { feil: fremmed.grunn }
 
@@ -208,6 +212,9 @@ export async function settFellesPassord(
     [...grupper.values()].map(async (g) => {
       const systemerTekst = g.navn.join(', ')
       try {
+        const vernet = await vernTechaugekonto(g.brukerId, meg)
+        if (vernet) return { systemer: systemerTekst, ok: false, melding: vernet }
+
         const fremmed = await lagFremmedKlient(g.systemId)
         if (!fremmed.ok) return { systemer: systemerTekst, ok: false, melding: fremmed.grunn }
 
@@ -297,6 +304,9 @@ export async function settSperret(
   const { systemId, brukerId } = felter.data
   const sperret = felter.data.sperret === 'ja'
 
+  const vernet = await vernTechaugekonto(brukerId, meg)
+  if (vernet) return { feil: vernet }
+
   const fremmed = await lagFremmedKlient(systemId)
   if (!fremmed.ok) {
     return {
@@ -362,6 +372,9 @@ export async function slettBrukerISystem(
   })
   if (!felter.success) return { feil: felter.error.issues[0].message }
   const { systemId, brukerId, epost } = felter.data
+
+  const vernet = await vernTechaugekonto(brukerId, meg)
+  if (vernet) return { feil: vernet }
 
   const { data: system } = await supabaseAdmin
     .from('systemer')

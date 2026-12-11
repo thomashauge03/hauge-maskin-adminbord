@@ -59,6 +59,8 @@ export const hentAdmin = cache(async (): Promise<AdminBruker | null> => {
        er fersk selv om JWT-en er eldre enn flagget. */
     maByttePassord:
       (data.ma_bytte_passord ?? false) || user.app_metadata?.ma_bytte_passord === true,
+    // Mangler kolonnen, er svaret nei: aldri mer tilgang enn tilsiktet.
+    techauge: data.techauge === true,
   }
 })
 

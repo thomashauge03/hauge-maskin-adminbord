@@ -19,6 +19,8 @@ export type AdminBruker = {
   rolle: AdminRolle
   aktiv: boolean
   maByttePassord: boolean
+  /** Har tilgang til Techauge-dataene (0034). */
+  techauge: boolean
 }
 
 // ── Systemregisteret ──────────────────────────────────────────
