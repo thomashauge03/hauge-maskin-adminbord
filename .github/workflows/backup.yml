@@ -1,0 +1,63 @@
+# Nattlig kopi av navet: kundene, fakturaene og alt adminbordet holder.
+# Supabase sin egen sikkerhetskopi på gratisplanen er kort og ligger hos
+# Supabase; denne ligger et annet sted og er kryptert før den forlater
+# maskinen den lages på.
+#
+# Trenger to hemmeligheter under Settings → Secrets and variables → Actions:
+#   NAVET_DB_URL      tilkoblingsstrengen (Session pooler) fra Supabase
+#   BACKUP_PASSFRASE  en lang passfrase; uten den kan kopien ikke åpnes
+# Mangler de, hoppes kopien over i stedet for å feile hver natt.
+#
+# Gjenoppretting: last ned artefakten, og
+#   gpg --decrypt navet-*.sql.gz.gpg | gunzip | psql "<tilkoblingsstreng>"
+name: Sikkerhetskopi
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kopi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Sjekk hemmelighetene
+        id: sjekk
+        env:
+          URL: ${{ secrets.NAVET_DB_URL }}
+          FRASE: ${{ secrets.BACKUP_PASSFRASE }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$FRASE" ]; then
+            echo "::notice::NAVET_DB_URL eller BACKUP_PASSFRASE mangler; ingen kopi tatt."
+            echo "klar=nei" >> "$GITHUB_OUTPUT"
+          else
+            echo "klar=ja" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Ta kopi og krypter
+        if: steps.sjekk.outputs.klar == 'ja'
+        env:
+          URL: ${{ secrets.NAVET_DB_URL }}
+          FRASE: ${{ secrets.BACKUP_PASSFRASE }}
+        run: |
+          set -euo pipefail
+          fil="navet-$(date -u +%Y-%m-%d).sql.gz.gpg"
+          # Samme hovedversjon som navet; en eldre pg_dump nekter å lese det.
+          docker run --rm -e URL postgres:17 sh -c 'pg_dump --no-owner --no-privileges --schema=public "$URL"' \
+            | gzip -9 \
+            | gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase-fd 3 3<<<"$FRASE" -o "$fil"
+          # En tom eller nesten tom fil er et feilslag, ikke en kopi.
+          test "$(stat -c %s "$fil")" -gt 2000
+          echo "FIL=$fil" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.sjekk.outputs.klar == 'ja'
+        with:
+          name: ${{ env.FIL }}
+          path: ${{ env.FIL }}
+          retention-days: 30
+          if-no-files-found: error

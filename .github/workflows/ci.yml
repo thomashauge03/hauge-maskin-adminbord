@@ -1,0 +1,41 @@
+# Typesjekk, lint og tester på hver push og pull request. SQL-testene kjører
+# alle migrasjonene mot en ekte Postgres 17 i Docker, samme versjon som navet.
+# Bygget står utenfor: det trenger hemmeligheter som ikke hører hjemme her.
+name: Sjekk
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sjekk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+
+  sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm run test:sql
