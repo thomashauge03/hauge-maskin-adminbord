@@ -54,7 +54,7 @@ jobs:
           test "$(stat -c %s "$fil")" -gt 2000
           echo "FIL=$fil" >> "$GITHUB_ENV"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: steps.sjekk.outputs.klar == 'ja'
         with:
           name: ${{ env.FIL }}
