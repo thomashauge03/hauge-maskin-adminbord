@@ -5,6 +5,7 @@ import { appFraOpphav, fingeravtrykk, forMange, kortNettleser, lesKropp } from '
 
 test('appen leses av opphavet, og bare kjente apper over https slipper inn', () => {
   assert.equal(appFraOpphav('https://tilbudssystem-mal.vercel.app'), 'tilbud')
+  assert.equal(appFraOpphav('https://qr.techauge.no'), 'qr')
   assert.equal(appFraOpphav('http://tilbudssystem-mal.vercel.app'), null)
   assert.equal(appFraOpphav('https://tilbudssystem-mal.vercel.app.ond.no'), null)
   assert.equal(appFraOpphav('https://ond.vercel.app'), null)

@@ -27,6 +27,8 @@ export const APPER: Record<string, string> = {
   'jaktcompagniet.vercel.app': 'jakt',
   'haugemaskin.vercel.app': 'hjemmeside',
   'qr-admin-fawn.vercel.app': 'qr',
+  // Hovedadressen. Uten denne ble alle feil fra qr-admin stille kastet.
+  'qr.techauge.no': 'qr',
   'tegningsmaler.vercel.app': 'tegningsmaler',
 }
 
