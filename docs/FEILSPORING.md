@@ -41,3 +41,43 @@ addEventListener("unhandledrejection",function(e){var r=e.reason;s(r&&r.message|
 
 Lokalt (`localhost`) har siden et annet opphav, så feil derfra kastes. Det er
 med vilje: utviklingsfeil skal ikke blandes med dem brukerne får.
+
+## Serverfeil
+
+Feil i appenes egen serverkode sendes til `/api/feil/server` med
+`Authorization: Bearer <FEIL_NOKKEL>`. Hver app har sin egen nøkkel som
+«sensitive» miljøvariabel i Vercel-prosjektet; navet har bare hashen
+(`public.feilnokler`), og appen er den nøkkelen hører til. En ny nøkkel lages
+med `crypto.randomBytes(32).toString('base64url')`, settes i Vercel og får
+hashen (sha256, hex) inn i `feilnokler` med appnavnet.
+
+- Next-appene: `src/instrumentation.ts` med `onRequestError`. Adminbordet
+  skriver rett i tabellen i stedet for å kalle seg selv.
+- TanStack Start-appene og de rene Node-funksjonene: en liten hjelper i hver
+  app som fanger feilen og sender den videre, uten å endre svaret.
+
+## Vakta
+
+pg_cron i navet kaller `/api/vakt` hvert kvarter (migrasjon 0042, nøkkelen er
+`VAKT_NOKKEL`, adressen og nøkkelen ligger i Vault som `vakt_url` og
+`vakt_nokkel`). Runden
+
+1. sjekker at hver app i `APPER` svarer (5xx eller ingen svar to ganger på
+   rad er nede) og fører `public.nedetid`,
+2. henter feil fra Supabase-loggene i alle sju databasene (Postgres,
+   edge-funksjoner, API) for kvarteret som gikk,
+3. henter pg_net-kall som feilet. pg_cron kaller en jobb «succeeded» så snart
+   kallet er sendt, også når appen svarte 500.
+
+Grus, rørlager og tilbudssystemet har serverkoden sin i Supabase, så de er
+dekket av punkt 2 uten kode i appene.
+
+## Varsel
+
+Triggere i navet legger en sak i Innboks (kilde adminbord) når
+
+- en ny feil dukker opp (høyst ti feilsaker i døgnet; resten står på siden),
+- en app ikke svarer (saken lukkes når den svarer igjen),
+- sikkerhetskopien feiler eller blir delvis,
+- siste vellykkede kopi er over åtte døgn gammel (sjekkes 07:05 UTC hver dag,
+  lukkes av neste vellykkede kopi).

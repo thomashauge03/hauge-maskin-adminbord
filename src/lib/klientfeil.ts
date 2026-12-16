@@ -54,7 +54,7 @@ const MAKS_KROPP = 8_000
 
 // E-post og lange tall (telefon, kontonummer, personnummer) kan havne i en
 // feilmelding. De har ingen verdi for å finne feilen, og skal ikke lagres.
-function vask(tekst: string): string {
+export function vask(tekst: string): string {
   return tekst
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '<e-post>')
     .replace(/\d{8,}/g, '<tall>')
@@ -89,10 +89,14 @@ export function lesKropp(kropp: string): Klientfeil | null {
  * utrulling flytter linjene, og da skulle den samme feilen ikke telle som ny.
  * Tall i meldingen fjernes av samme grunn («index 3» og «index 4»).
  */
-export function fingeravtrykk(app: string, f: Klientfeil): string {
+export type Side = 'nettleser' | 'server' | 'database'
+
+export function fingeravtrykk(app: string, f: Pick<Klientfeil, 'melding' | 'kilde'>, side: Side = 'nettleser'): string {
   const fil = (f.kilde ?? '').replace(/:\d+:\d+$/, '').replace(/-[A-Za-z0-9_]{6,}\.js/, '.js')
   const melding = f.melding.replace(/\d+/g, '#')
-  return createHash('sha256').update(`${app}\n${melding}\n${fil}`).digest('hex')
+  // Nettleserfeil uten side i hashen, så radene fra før 0042 fortsatt treffes.
+  const grunnlag = side === 'nettleser' ? `${app}\n${melding}\n${fil}` : `${app}\n${side}\n${melding}\n${fil}`
+  return createHash('sha256').update(grunnlag).digest('hex')
 }
 
 /** Nettleser og system i kortform, ikke hele User-Agent-strengen. */

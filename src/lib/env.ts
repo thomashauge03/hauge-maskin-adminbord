@@ -66,6 +66,12 @@ const skjema = z.object({
    * kunne starte en prosjektsynk, ikke statusmålingen.
    */
   PROSJEKT_SYNK_NOKKEL: z.string().min(32).optional(),
+  /*
+   * Nøkkelen pg_cron i navet bruker mot /api/vakt hvert kvarter. Egen av
+   * samme grunn som synknøkkelen: en lekkasje fra Vault skal bare kunne
+   * starte en vaktrunde.
+   */
+  VAKT_NOKKEL: z.string().min(32).optional(),
 })
 
 const resultat = skjema.safeParse({
@@ -80,6 +86,7 @@ const resultat = skjema.safeParse({
   HM_GITHUB_TOKEN: process.env.HM_GITHUB_TOKEN,
   CRON_SECRET: process.env.CRON_SECRET,
   PROSJEKT_SYNK_NOKKEL: process.env.PROSJEKT_SYNK_NOKKEL,
+  VAKT_NOKKEL: process.env.VAKT_NOKKEL,
 })
 
 if (!resultat.success) {
