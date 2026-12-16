@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Barlow_Condensed } from 'next/font/google'
 import { Lukkar } from '@/components/lukkar'
 import { Nokkelknapp } from '@/components/nokkelknapp'
 import { Hjemlogo } from '@/components/hjemlogo'
+import { Feilmelder } from '@/components/feilmelder'
 import './globals.css'
 
 const geistSans = Geist({
@@ -58,6 +59,9 @@ export default function RotLayout({
          selv, ikke det som ligger inni. */
       suppressHydrationWarning
     >
+      <head>
+        <Feilmelder />
+      </head>
       <body className="flex min-h-full flex-col">
         {/* Først i body, så platene er malt før noe annet rekker å vises, og
             nøkkelknappen lytter før Chrome sender porten fra appen. */}

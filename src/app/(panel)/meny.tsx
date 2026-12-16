@@ -22,6 +22,7 @@ const punkter = [
   { href: '/prosjekter', tekst: 'Prosjekter' },
   { href: '/gjoremal', tekst: 'Gjøremål' },
   { href: '/logg', tekst: 'Logg' },
+  { href: '/feil', tekst: 'Feil' },
   { href: '/innstillinger', tekst: 'Innstillinger' },
 ] as const
 
