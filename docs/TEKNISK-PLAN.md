@@ -16,7 +16,7 @@ På sikt også: felles innlogging for alle appene. Se
 ## Stakk
 
 Next.js 16.2.12, React 19.2.4, Tailwind v4, zod 4, `@supabase/ssr`. App Router
-med server actions. Rullet ut på Vercel i `fra1`. Samme oppsett som utleieappen,
+med server actions. Rullet ut på Vercel i `dub1`. Samme oppsett som utleieappen,
 med vilje: to ulike stakker å holde vedlike er én for mye.
 
 Alt er på norsk – filnavn, funksjonsnavn, databasekolonner, rutestier. Unntaket
@@ -184,7 +184,9 @@ To ting bør endres samtidig, ellers gir de halv gevinst hver:
    trenger ikke lenger å vises.
 
 Region kan også settes til flere enn én på Pro; i dag ber `vercel.json` om
-`fra1` alene, som er nærmest Supabase-prosjektene i EU.
+`dub1` (Dublin) alene: navet og de fleste andre Supabase-prosjektene står i
+eu-west-1 (Irland). Til desember 2026 sto det `fra1`, på den gale antagelsen
+at de lå i Frankfurt; da gikk hver spørring Frankfurt–Dublin og tilbake.
 
 Den ene er historikk: spørsmålet man faktisk stiller er «hvor lenge har dette
 vært nede», og det kan ikke besvares fra en tabell som overskrives.
