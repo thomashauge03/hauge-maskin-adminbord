@@ -30,6 +30,13 @@ export const APPER: Record<string, string> = {
   // Hovedadressen. Uten denne ble alle feil fra qr-admin stille kastet.
   'qr.techauge.no': 'qr',
   'tegningsmaler.vercel.app': 'tegningsmaler',
+  'imposter-norsk.vercel.app': 'imposter',
+  'investeringsoversikt.vercel.app': 'invest',
+  'techauge-admin.vercel.app': 'techauge',
+  'etikett.techauge.no': 'etikett',
+  'etikett-mal.vercel.app': 'etikett',
+  'anker-solutions.vercel.app': 'anker',
+  'hauge-tilbudssystem.vercel.app': 'tilbud-gammel',
 }
 
 export function appFraOpphav(origin: string | null): string | null {
