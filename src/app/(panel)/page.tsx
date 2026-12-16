@@ -6,6 +6,7 @@ import { KNAPP_SEKUNDÆR, Seksjonstittel, TomTilstand } from '@/components/ui'
 import { Statusdel, StatusSkjelett } from './status'
 import { lesSortering, Sorteringsvelger } from './sortering'
 import { Tokenvarsel } from './tokenvarsel'
+import { Kopivarsel } from './kopivarsel'
 
 export default async function Oversikt({
   searchParams,
@@ -53,6 +54,10 @@ export default async function Oversikt({
           rekke fram lenge før plattformkallene. */}
       <Suspense fallback={null}>
         <Tokenvarsel />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <Kopivarsel />
       </Suspense>
 
       {systemer.length === 0 ? (
